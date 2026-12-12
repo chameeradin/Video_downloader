@@ -182,6 +182,12 @@ fun BrowserScreen(
         onDispose { webView.destroy() }
     }
 
+    androidx.compose.runtime.LaunchedEffect(currentUrl) {
+        if (currentUrl.isNotBlank() && webView.url != currentUrl) {
+            webView.loadUrl(currentUrl)
+        }
+    }
+
     BackHandler(enabled = canGoBack) {
         webView.goBack()
     }

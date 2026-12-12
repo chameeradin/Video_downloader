@@ -184,7 +184,12 @@ fun VidLoadRoot(
                         HomeScreen(
                             viewModel = homeViewModel,
                             onNavigateToDownloads = { navigateTopTab(DownloadsRoute) },
-                            onNavigateToBrowser = { navigateTopTab(BrowserRoute) },
+                            onNavigateToBrowser = { targetUrl ->
+                                if (!targetUrl.isNullOrBlank()) {
+                                    browserViewModel.navigateTo(targetUrl)
+                                }
+                                navigateTopTab(BrowserRoute)
+                            },
                             onPreviewMedia = { url, title ->
                                 navController.navigate(
                                     PlayerRoute(previewUrl = url, previewTitle = title)

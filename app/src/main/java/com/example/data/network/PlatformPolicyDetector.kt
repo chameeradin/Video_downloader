@@ -29,12 +29,6 @@ object PlatformPolicyDetector {
             name = "DRM Audio Streaming",
             reason = "Audio streams from this service are DRM-protected and restricted to official client apps.",
             recommendation = "Use publicly accessible audio files (.mp3, .m4a, .aac) or Creative Commons archives instead."
-        ),
-        RestrictedPlatformRule(
-            domains = listOf("instagram.com", "tiktok.com", "facebook.com", "fb.watch", "x.com", "twitter.com"),
-            name = "Social Platform",
-            reason = "This social platform restricts automated media scraping, requires authenticated sessions, or protects streams via signed access controls.",
-            recommendation = "Only download media when the creator or platform provides an official export/download link or a publicly accessible direct video URL."
         )
     )
 
@@ -54,11 +48,19 @@ object PlatformPolicyDetector {
 
     fun containsDrmSignals(manifestOrHtml: String): Boolean {
         val lower = manifestOrHtml.lowercase()
-        return lower.contains("#ext-x-key") && (lower.contains("sample-aes") || lower.contains("widevine") || lower.contains("skd://")) ||
+        return (lower.contains("#ext-x-key") && (lower.contains("sample-aes") || lower.contains("widevine") || lower.contains("skd://"))) ||
             lower.contains("<contentprotection") ||
-            lower.contains("urn:uuid:edef8ba9-79d6-4ace-a3c8-27dcd51d21ed") || // Widevine UUID
+            lower.contains("urn:uuid:edef8ba9-79d6-4ace-a3c8-27dcd51d21ed") ||
             lower.contains("com.widevine.alpha") ||
             lower.contains("com.microsoft.playready") ||
-            lower.contains("license_url") && lower.contains("drm")
+            (lower.contains("license_url") && lower.contains("drm"))
+    }
+
+    fun isLoginWallUrl(url: String): Boolean {
+        val lower = url.lowercase()
+        return lower.contains("/accounts/login") ||
+            lower.contains("/login?") ||
+            lower.contains("login.php") ||
+            lower.contains("/i/flow/login")
     }
 }

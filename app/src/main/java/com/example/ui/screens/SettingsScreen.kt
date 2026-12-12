@@ -431,7 +431,7 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "Vid Load downloads publicly accessible direct video/audio URLs, unencrypted HLS (.m3u8), MPEG-DASH (.mpd), and open HTML5 media. It strictly respects DRM, paywalls, authentication, and platform Terms of Service. No third-party cloud API keys are required for core operation.",
+                        text = "Vid Load downloads publicly accessible direct video/audio URLs, public social media HTML5/OpenGraph video posts, unencrypted HLS (.m3u8), and MPEG-DASH (.mpd) streams. It never bypasses DRM, paywalls, private login walls, or YouTube Terms of Service. No third-party cloud API keys are required for core operation.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

@@ -43,7 +43,8 @@ class MediaInspector(
             val headRequest = Request.Builder()
                 .url(valid.normalizedUrl)
                 .head()
-                .header("User-Agent", USER_AGENT)
+                .header("User-Agent", BROWSER_USER_AGENT)
+                .header("Accept", "*/*")
                 .build()
 
             val probe = okHttpClient.newCall(headRequest).execute().use { resp ->
@@ -101,7 +102,8 @@ class MediaInspector(
             .url(url)
             .get()
             .header("Range", "bytes=0-0")
-            .header("User-Agent", USER_AGENT)
+            .header("User-Agent", BROWSER_USER_AGENT)
+            .header("Accept", "*/*")
             .build()
         return okHttpClient.newCall(getReq).execute().use { resp ->
             if (!resp.isSuccessful && resp.code != 206) {
@@ -347,7 +349,7 @@ class MediaInspector(
     }
 
     private suspend fun inspectHtmlPage(pageUrl: String): MediaInspectionResult {
-        val html = fetchTextCapped(pageUrl, 2_000_000)
+        val html = fetchTextCapped(pageUrl, 2_500_000)
         if (PlatformPolicyDetector.containsDrmSignals(html)) {
             return MediaInspectionResult.UnsupportedPlatform(
                 url = pageUrl,
@@ -357,41 +359,61 @@ class MediaInspector(
             )
         }
 
-        val pageTitle = extractHtmlTitle(html) ?: URI(pageUrl).host ?: "Web Media"
-        val thumb = extractMetaContent(html, "og:image")?.let { resolveUrl(pageUrl, it) }
+        val pageTitle = decodeHtmlEntities(extractHtmlTitle(html) ?: URI(pageUrl).host ?: "Web Media")
+        val thumb = extractMetaContent(html, "og:image")?.let { resolveUrl(pageUrl, decodeHtmlEntities(it)) }
 
         val candidateUrls = linkedSetOf<String>()
-        listOf("og:video:secure_url", "og:video:url", "og:video", "twitter:player:stream").forEach { prop ->
-            extractMetaContent(html, prop)?.let { candidateUrls += resolveUrl(pageUrl, it) }
+        listOf(
+            "og:video:secure_url",
+            "og:video:url",
+            "og:video",
+            "twitter:player:stream",
+            "twitter:player:stream:url"
+        ).forEach { prop ->
+            extractMetaContent(html, prop)?.let {
+                candidateUrls += resolveUrl(pageUrl, decodeHtmlEntities(it))
+            }
         }
 
-        Regex("""<(?:video|source|audio)[^>]+src\s*=\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+        Regex("""<(?:video|source|audio|shreddit-player)[^>]+src\s*=\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE)
             .findAll(html)
             .forEach { match ->
-                candidateUrls += resolveUrl(pageUrl, match.groupValues[1])
+                candidateUrls += resolveUrl(pageUrl, decodeHtmlEntities(match.groupValues[1]))
             }
 
-        Regex(""""contentUrl"\s*:\s*"([^"]+)"""")
+        // Common public JSON fields (JSON-LD contentUrl & public unauthenticated embeds)
+        Regex("""\"(?:contentUrl|playable_url_quality_hd|playable_url|video_url|playbackUrl|fallback_url|hls_url|sd_src|hd_src)\"\s*:\s*\"(https?:[^\"\\]*(?:\\.[^\"\\]*)*)\"""")
             .findAll(html)
             .forEach { match ->
-                candidateUrls += resolveUrl(pageUrl, match.groupValues[1].replace("\\/", "/"))
+                val unescaped = unescapeJsonUrl(match.groupValues[1])
+                candidateUrls += resolveUrl(pageUrl, unescaped)
             }
 
         Regex("""https?://[^\s"'<>\\]+\.(?:mp4|webm|mov|mkv|3gp|m3u8|mpd|mp3|m4a|aac)(?:\?[^\s"'<>\\]*)?""", RegexOption.IGNORE_CASE)
             .findAll(html)
             .forEach { match ->
-                candidateUrls += match.value
+                candidateUrls += decodeHtmlEntities(unescapeJsonUrl(match.value))
             }
 
+        // Public Reddit JSON fallback when viewing a public reddit.com post URL
+        val host = runCatching { URI(pageUrl).host?.lowercase().orEmpty() }.getOrDefault("")
+        if (candidateUrls.isEmpty() && (host.endsWith("reddit.com") || host == "redd.it")) {
+            extractRedditPublicMedia(pageUrl).forEach { candidateUrls += it }
+        }
+
         val validCandidates = candidateUrls
+            .map { it.trim() }
             .filter { UrlSecurityValidator.validateInputSyntax(it) is UrlValidationResult.Valid }
-            .take(8)
+            .distinct()
+            .take(10)
 
         if (validCandidates.isEmpty()) {
-            return MediaInspectionResult.Error(
-                pageUrl,
-                "No direct or HTML5 downloadable media detected on this page. Try opening it in the in-app Browser tab to sniff media loaded dynamically by the player."
-            )
+            val loginHint = if (PlatformPolicyDetector.isLoginWallUrl(pageUrl)) {
+                "This page redirected to a login wall. Open it in the in-app Browser to sign in or view public content, and Vid Load will detect playable streams automatically."
+            } else {
+                "No direct public video stream was exposed in the static page markup (many social feeds load video dynamically via JavaScript). Tap \"Open In-App Browser\" below to play the post and detect its media stream."
+            }
+            return MediaInspectionResult.Error(pageUrl, loginHint)
         }
 
         val tracks = mutableListOf<MediaTrackOption>()
@@ -446,11 +468,46 @@ class MediaInspector(
         )
     }
 
+    private fun extractRedditPublicMedia(pageUrl: String): List<String> {
+        return runCatching {
+            val clean = pageUrl.substringBefore('?').trimEnd('/')
+            val jsonUrl = if (clean.endsWith(".json")) clean else "$clean.json"
+            val jsonText = fetchTextCapped(jsonUrl, 500_000)
+            val found = mutableListOf<String>()
+            Regex("""\"(?:fallback_url|hls_url|scrubber_media_url)\"\s*:\s*\"(https?:[^\"\\]+)\"""")
+                .findAll(jsonText)
+                .forEach { m ->
+                    found += decodeHtmlEntities(unescapeJsonUrl(m.groupValues[1]))
+                }
+            found
+        }.getOrDefault(emptyList())
+    }
+
+    private fun decodeHtmlEntities(input: String): String {
+        return input
+            .replace("&amp;", "&")
+            .replace("&quot;", "\"")
+            .replace("&#39;", "'")
+            .replace("&lt;", "<")
+            .replace("&gt;", ">")
+    }
+
+    private fun unescapeJsonUrl(raw: String): String {
+        return raw
+            .replace("\\/", "/")
+            .replace("\\u0026", "&")
+            .replace("\\u003d", "=")
+            .replace("\\u003f", "?")
+            .replace("\\u0025", "%")
+    }
+
     private fun fetchTextCapped(url: String, maxBytes: Int): String {
         val req = Request.Builder()
             .url(url)
             .get()
-            .header("User-Agent", USER_AGENT)
+            .header("User-Agent", BROWSER_USER_AGENT)
+            .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+            .header("Accept-Language", "en-US,en;q=0.9")
             .build()
         return okHttpClient.newCall(req).execute().use { resp: Response ->
             if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code} fetching manifest")
@@ -575,7 +632,8 @@ class MediaInspector(
     )
 
     companion object {
-        private const val USER_AGENT = "VidLoad/1.0 (Android; Waves IT)"
+        private const val BROWSER_USER_AGENT =
+            "Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
 
         fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)

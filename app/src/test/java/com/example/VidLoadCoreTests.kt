@@ -35,6 +35,9 @@ class VidLoadCoreTests {
         val open = PlatformPolicyDetector.checkRestrictedDomain("archive.org", "https://archive.org/details/movies")
         assertNull(open)
 
+        val social = PlatformPolicyDetector.checkRestrictedDomain("x.com", "https://x.com/user/status/123")
+        assertNull(social)
+
         assertTrue(PlatformPolicyDetector.containsDrmSignals("#EXT-X-KEY:METHOD=SAMPLE-AES,URI=\"skd://key\""))
         assertTrue(PlatformPolicyDetector.containsDrmSignals("<ContentProtection schemeIdUri=\"urn:uuid:edef8ba9-79d6-4ace-a3c8-27dcd51d21ed\"/>"))
     }

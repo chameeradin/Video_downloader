@@ -241,11 +241,21 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
         if (_restrictedNotice.value != null) return
         if (UrlSecurityValidator.validateInputSyntax(mediaUrl) !is UrlValidationResult.Valid) return
 
-        val lower = mediaUrl.lowercase().substringBefore('?')
-        val ext = lower.substringAfterLast('.', "").takeIf {
+        val fullLower = mediaUrl.lowercase()
+        val pathLower = fullLower.substringBefore('?')
+        val pathExt = pathLower.substringAfterLast('.', "").takeIf {
             it in setOf("mp4", "mov", "mkv", "webm", "3gp", "m3u8", "mpd", "mp3", "m4a", "aac")
+        }
+        val inferredExt = pathExt ?: when {
+            fullLower.contains("mime_type=video_mp4") || fullLower.contains("video/mp4") || mimeHint?.contains("video/mp4", true) == true -> "mp4"
+            fullLower.contains("video/webm") || mimeHint?.contains("video/webm", true) == true -> "webm"
+            fullLower.contains("application/vnd.apple.mpegurl") || fullLower.contains(".m3u8") -> "m3u8"
+            fullLower.contains("audio/mp4") || fullLower.contains("mime_type=audio_mp4") -> "m4a"
+            fullLower.contains("audio/mpeg") -> "mp3"
+            else -> null
         } ?: return
 
+        val ext = inferredExt
         val isAdaptive = ext in setOf("m3u8", "mpd")
         val isAudio = ext in setOf("mp3", "m4a", "aac")
         val filename = FormatUtils.sanitizeFileName(

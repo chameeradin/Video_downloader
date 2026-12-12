@@ -118,7 +118,7 @@ private val samplePublicLinks = listOf(
 fun HomeScreen(
     viewModel: HomeViewModel,
     onNavigateToDownloads: () -> Unit,
-    onNavigateToBrowser: () -> Unit,
+    onNavigateToBrowser: (String?) -> Unit,
     onPreviewMedia: (url: String, title: String) -> Unit
 ) {
     val urlInput by viewModel.urlInput.collectAsStateWithLifecycle()
@@ -307,7 +307,7 @@ fun HomeScreen(
             item {
                 when (val state = inspection) {
                     is MediaInspectionResult.Idle -> {
-                        IdleCapabilitiesCard(onOpenBrowser = onNavigateToBrowser)
+                        IdleCapabilitiesCard(onOpenBrowser = { onNavigateToBrowser(null) })
                     }
 
                     is MediaInspectionResult.Loading -> {
@@ -391,7 +391,7 @@ fun HomeScreen(
                                     OutlinedButton(onClick = { viewModel.analyzeUrl(state.url) }) {
                                         Text("Retry")
                                     }
-                                    FilledTonalButton(onClick = onNavigateToBrowser) {
+                                    FilledTonalButton(onClick = { onNavigateToBrowser(state.url) }) {
                                         Text("Open In-App Browser")
                                     }
                                 }
@@ -638,8 +638,9 @@ private fun IdleCapabilitiesCard(onOpenBrowser: () -> Unit) {
             Text("Supported Sources & Media3 Engine", style = MaterialTheme.typography.titleSmall)
             Text(
                 text = "• Public direct links (MP4, MOV, MKV, WEBM, 3GP, MP3, M4A, AAC)\n" +
+                    "• Public social media posts, OpenGraph & HTML5 video pages\n" +
                     "• Unencrypted adaptive HLS (.m3u8) & MPEG-DASH (.mpd) manifests\n" +
-                    "• Public HTML5 pages & Share Sheet links (DRM/paywalls respected)",
+                    "• In-app Browser stream detector & Android Share Sheet integration",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -647,7 +648,7 @@ private fun IdleCapabilitiesCard(onOpenBrowser: () -> Unit) {
                 onClick = onOpenBrowser,
                 modifier = Modifier.clip(RoundedCornerShape(10.dp))
             ) {
-                Text("Browse Open Video Archives →")
+                Text("Open In-App Browser →")
             }
         }
     }
