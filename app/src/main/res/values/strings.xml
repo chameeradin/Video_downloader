@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_name">Vid Load</string>
+    <string name="powered_by_waves_it">Powered by Waves IT</string>
+    <string name="developer_credit">Developer: Chameera Dinesh</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_downloads">Downloads</string>
+    <string name="nav_browser">Browser</string>
+    <string name="nav_settings">Settings</string>
+    <string name="home_headline">Smart Media Downloader</string>
+    <string name="home_subtitle">Inspect direct video links, adaptive streams, and supported media pages.</string>
+    <string name="url_input_hint">Paste direct video URL or supported page link…</string>
+    <string name="action_paste">Paste</string>
+    <string name="action_analyze">Analyze</string>
+    <string name="action_clear">Clear</string>
+    <string name="action_download">Start Download</string>
+    <string name="action_preview">Preview</string>
+    <string name="notification_channel_downloads_name">Media Downloads</string>
+    <string name="notification_channel_downloads_desc">Progress and completion alerts for Vid Load downloads and media exports</string>
+</resources>

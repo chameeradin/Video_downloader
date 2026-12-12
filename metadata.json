@@ -1,0 +1,6 @@
+{
+  "name": "Vid Load",
+  "description": "Production-quality Android video downloader and media manager powered by Waves IT.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
